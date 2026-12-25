@@ -1,0 +1,60 @@
+name: Something is off
+description: Report a problem with Senandung or with installing it
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. Please look at [Help in the README](https://github.com/p1sangmas/Senandung#help) first: the answer may be there.
+
+        Everybody can read this report. Leave out anything private, such as a map of where you are.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect? A screenshot helps. If installing failed, add the exact error and your Xcode version.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      multiple: true
+      options:
+        - CarPlay
+        - Lock Screen card
+        - Dynamic Island
+        - Widget
+        - In the app
+        - Installing it with Xcode
+    validations:
+      required: true
+  - type: input
+    id: iphone
+    attributes:
+      label: iPhone and iOS version
+      placeholder: iPhone 17, iOS 27.2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Senandung version
+      description: The release, or the day you downloaded it.
+      placeholder: v1.0
+  - type: input
+    id: car
+    attributes:
+      label: Car
+      description: Only if it's about CarPlay. Add whether it connects by cable or wirelessly.
+      placeholder: Make, model and year, wireless
+  - type: input
+    id: song
+    attributes:
+      label: Song and artist
+      description: Only if it happens with certain songs. Please don't paste the lyrics.
+  - type: input
+    id: status
+    attributes:
+      label: What does Status say?
+      description: In the app, open Settings and look under Status. Is anything marked with a triangle?
