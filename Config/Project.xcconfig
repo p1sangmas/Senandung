@@ -1,0 +1,9 @@
+// The only file you need to edit before the first build.
+
+// Any reverse-domain prefix that is yours. It must be unique across Apple's developer accounts.
+BUNDLE_PREFIX = com.example
+
+// Optional: your 10-character Team ID. Or pick the team in Xcode, on both targets.
+DEVELOPMENT_TEAM =
+
+APP_GROUP_ID = group.$(BUNDLE_PREFIX).senandung

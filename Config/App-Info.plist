@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>SenandungAppGroup</key>
+	<string>$(APP_GROUP_ID)</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Senandung reads which song is playing, and its position, to show the matching lyrics.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Keeps lyrics moving while the phone is locked. Your location is never read or stored.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Lets lyrics start by themselves when CarPlay connects. Your location is never read or stored.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves the picture of your last trip.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>location</string>
+	</array>
+</dict>
+</plist>
