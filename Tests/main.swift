@@ -331,6 +331,137 @@ func top(_ plays: [(String, Double)]) -> (String, Int) {
 precondition(top([("a", 300), ("b", 40), ("c", 50), ("b", 40), ("c", 50)]) == ("c", 2))
 precondition(top([("a", 40), ("b", 300), ("c", 50)]) == ("b", 1))
 
+// The history. `save` does what the app does: the file first, then the log.
+let folder = FileManager.default.temporaryDirectory.appending(path: "senandung-tests-\(UUID().uuidString)")
+let file = folder.appending(path: "Trips.json")
+struct Car {
+    var drive = Drive(), history = TripHistory(file: file), stored = Data()
+
+    mutating func save(isQuitBeforeLog: Bool = false) {
+        history.take(from: &drive.log)
+        if !isQuitBeforeLog { stored = try! JSONEncoder().encode(drive.log) }
+    }
+    mutating func openAgain() {
+        drive.log = try! JSONDecoder().decode(TripLog.self, from: stored)
+        history = TripHistory(file: file)
+    }
+    /// A drive with one song, 40 minutes after the one before.
+    mutating func go(_ title: String) {
+        drive.log.pause()
+        drive.time += 40 * 60
+        drive.play(title, for: 35)
+    }
+    mutating func delete(_ titles: String...) {
+        history.delete(Set(trips.filter { titles.contains($0.plays[0].title) }.map(\.id)), from: &drive.log)
+        save()
+    }
+    var trips: [Trip] { history.all(with: drive.log) }
+    var titles: [String] { trips.map(\.plays[0].title) }
+}
+func written() -> [String] { try! JSONDecoder().decode([Trip].self, from: Data(contentsOf: file)).map(\.plays[0].title) }
+
+// The last trip stays in the log, and each one before it moves into the file, also when iOS quits the app in between.
+var car = Car()
+precondition(car.trips.isEmpty)
+for title in ["a", "b", "c"] { car.go(title); car.save() }
+precondition(car.titles == ["a", "b", "c"] && written() == ["a", "b"] && car.drive.log.past == nil)
+let trips = car.trips
+car.openAgain()
+precondition(car.trips == trips && Set(trips.map(\.id)).count == 3)
+// The file is written only when a trip moves.
+try! FileManager.default.removeItem(at: file)
+car.drive.play("c", from: 35, for: 100)
+car.save()
+precondition(!FileManager.default.fileExists(atPath: file.path) && car.titles == ["a", "b", "c"])
+// Quit before the log was stored: "c" is in both, and shows once, also after it has moved again.
+car.go("d")
+car.save(isQuitBeforeLog: true)
+precondition(written() == ["a", "b", "c"])
+car.openAgain()
+precondition(car.titles == ["a", "b", "c"])
+car.go("e")
+car.save()
+precondition(car.titles == ["a", "b", "c", "e"] && written() == ["a", "b", "c"])
+// The same, and then "e" is deleted while it is in both.
+car.go("f")
+car.save(isQuitBeforeLog: true)
+car.openAgain()
+car.delete("e")
+car.openAgain()
+precondition(car.titles == ["a", "b", "c"] && written() == ["a", "b", "c"])
+
+// Deleted: an old one, then the newest, right after the drive. The drive goes on as another trip, with the same song.
+car.go("g")
+car.save()
+car.delete("b")
+precondition(car.titles == ["a", "c", "g"] && !car.drive.log.isOver)
+car.drive.log.pause()
+car.delete("g")
+precondition(car.titles == ["a", "c"] && car.drive.log.isOver)
+let deletedAt = car.drive.time
+car.drive.time += 5
+car.drive.play("g", from: 40, for: 29)
+car.save()
+precondition(car.titles == ["a", "c"])
+car.drive.play("g", from: 69, for: 11)
+car.drive.play("h", for: 60)
+car.save()
+precondition(car.titles == ["a", "c", "g"] && car.drive.plays == ["g", "h"] && isNear(car.drive.seconds, 100))
+precondition(car.trips.last!.date > start + deletedAt)
+// Deleted after iOS quit the app in the middle of the drive: what played before doesn't count.
+car.openAgain()
+car.delete("g")
+car.drive.time += 20
+car.drive.play("h", from: 80, for: 20)
+precondition(car.titles == ["a", "c"])
+// All of them.
+car.delete("a", "c")
+car.openAgain()
+precondition(car.trips.isEmpty && written().isEmpty)
+car.go("i")
+car.save()
+precondition(car.titles == ["i"])
+
+// A file that can't be read stays as it is. The trips wait in the log, where they can be deleted too.
+let unreadable = Data("[{\"date\":1,".utf8)
+try! unreadable.write(to: file)
+car.openAgain()
+for title in ["j", "x"] { car.go(title); car.save() }
+car.delete("x")
+precondition(car.titles == ["i", "j"])
+car.go("k")
+car.save()
+car.delete("j")
+car.openAgain()
+precondition(car.titles == ["i", "k"] && (try! Data(contentsOf: file)) == unreadable)
+// Once it can be read again, they join the others.
+try! JSONEncoder().encode([trips[0]]).write(to: file)
+car.openAgain()
+precondition(car.titles == ["a", "i", "k"])
+car.save()
+precondition(car.titles == ["a", "i", "k"] && written() == ["a", "i"] && car.drive.log.past == nil)
+// No space: the log keeps what the file didn't get.
+try! FileManager.default.removeItem(at: folder)
+try! Data().write(to: folder) // a file in the place of the folder
+car.go("l")
+car.save()
+precondition(car.titles == ["a", "i", "k", "l"] && car.drive.log.past?.count == 1)
+try! FileManager.default.removeItem(at: folder)
+car.save()
+precondition(written() == ["a", "i", "k"] && car.drive.log.past == nil)
+try! FileManager.default.removeItem(at: folder)
+
+// What v1.0 stored, letter for letter. The trip is still there, and it goes on.
+let v1 = #"{"trip":{"plays":[{"seconds":42,"artist":"Lagu Rakyat","title":"Rasa Sayang","tint":{"hue":0.55,"saturation":0.4}},{"seconds":36,"title":"Dayung Sampan","artist":"Lagu Rakyat"}],"date":800000030.123456},"position":36,"isOver":false,"play":{"artist":"Lagu Rakyat","seconds":36,"title":"Dayung Sampan"},"isPlaying":false,"date":800000078.123456}"#
+car = Car()
+car.stored = Data(v1.utf8)
+car.openAgain()
+precondition(car.trips.count == 1 && car.drive.plays == ["Rasa Sayang", "Dayung Sampan"] && isNear(car.drive.seconds, 78))
+precondition(car.trips[0].date == Date(timeIntervalSinceReferenceDate: 800_000_030.123456))
+car.drive.time = 800_000_100
+car.drive.play("Burung Kakak Tua", for: 40)
+precondition(car.drive.plays == ["Rasa Sayang", "Dayung Sampan", "Burung Kakak Tua"])
+
 // Finish the Line: which words are left out, and until when. Every line lasts `every` seconds.
 func blanked(_ lines: [String], every seconds: Double = 5) -> [LyricCue] {
     var cues = lines.enumerated().map { LyricCue(start: Double($0) * seconds, text: $1) }

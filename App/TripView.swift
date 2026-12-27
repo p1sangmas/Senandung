@@ -1,50 +1,81 @@
 //  TripView.swift
-//  The recap of the last drive: in the app, and as a picture to share.
+//  The recap of a drive: in the app, and as a picture to share.
 
 import SwiftUI
 
+/// Opens with the last trip. The others are one tap away.
 struct TripView: View {
-    var trip: Trip
-    var isGoingOn: Bool
-    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var engine: LyricsEngine
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.verticalSizeClass) private var height
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                // Next to each other when the phone is on its side.
-                let layout = height == .compact ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
-                                                : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
-                layout {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(isGoingOn ? "So far" : trip.date.formatted(Self.day)).font(.subheadline).foregroundStyle(Color.quiet)
-                        TripPage(trip: trip).frame(height: 150)
-                    }
-                    TripWords(trip: trip).fixedSize(horizontal: false, vertical: true)
+            ZStack {
+                if let trip = engine.trip {
+                    TripRecap(trip: trip, title: "Last Trip", when: engine.isGoingOn(trip) ? "So far" : trip.day)
                 }
-                .padding(24)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .safeAreaBar(edge: .bottom) {
-                let picture = TripPicture(trip: trip)
-                ShareLink(item: picture, preview: SharePreview("Last Trip", image: picture)) {
-                    Text("Share Picture").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                }
-                .buttonStyle(.glassProminent)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 8)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { NavigationLink("All Trips") { TripsView(engine: engine) } }
+                ToolbarItem { Button("Done", role: .confirm) { dismiss() } }
             }
-            .background { (trip.tint?.color(in: scheme) ?? Color(uiColor: .systemBackground)).ignoresSafeArea() }
-            .navigationTitle("Last Trip")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done", role: .confirm) { dismiss() } }
         }
+        // All of them were deleted.
+        .onChange(of: engine.trips.isEmpty) { dismiss() }
+    }
+}
+
+struct TripRecap: View {
+    var trip: Trip
+    /// Also what the picture is called when somebody shares it.
+    var title: String
+    var when: String
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.verticalSizeClass) private var height
+
+    var body: some View {
+        ScrollView {
+            // Next to each other when the phone is on its side.
+            let layout = height == .compact ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
+                                            : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+            layout {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(when).font(.subheadline).foregroundStyle(Color.quiet)
+                    TripPage(trip: trip).frame(height: 150)
+                }
+                TripWords(trip: trip).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaBar(edge: .bottom) {
+            let picture = TripPicture(trip: trip, title: title)
+            ShareLink(item: picture, preview: SharePreview(title, image: picture)) {
+                Text("Share Picture").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.glassProminent)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 8)
+        }
+        .background { (trip.tint?.color(in: scheme) ?? Color(uiColor: .systemBackground)).ignoresSafeArea() }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension Trip {
+    var day: String { formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+    /// "38 min"
+    var length: String {
+        Duration.seconds(max(60, seconds)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
-    private static let day = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+    /// With the year, unless it is this one.
+    func formatted(_ style: Date.FormatStyle) -> String {
+        date.formatted(Calendar.current.isDate(date, equalTo: .now, toGranularity: .year) ? style : style.year())
+    }
 }
 
 private extension Trip {
@@ -88,11 +119,10 @@ private struct TripWords: View {
 
     var body: some View {
         let top = trip.topPlays, count = trip.plays.count
-        let length = Duration.seconds(max(60, trip.seconds)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
         VStack(alignment: .leading, spacing: 4) {
             Text("^[\(count) song](inflect: true)\non one drive")
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
-            Text("\(length) of music").opacity(0.82)
+            Text("\(trip.length) of music").opacity(0.82)
             Text(top.count > 1 ? "Most played, \(top.count) times" : count > 1 ? "Longest listen" : "And it was").opacity(0.82)
                 .padding(.top, 18)
             Text(top.first?.title ?? "").font(.system(.title, design: .rounded, weight: .bold))
@@ -105,9 +135,10 @@ private struct TripWords: View {
 /// Made only when somebody shares it.
 struct TripPicture: Transferable {
     var trip: Trip
+    var title: String
 
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .png) { try await $0.png() }.suggestedFileName("Last Trip.png")
+        DataRepresentation(exportedContentType: .png) { try await $0.png() }.suggestedFileName { "\($0.title).png" }
     }
 
     /// 1080 x 1350 pixels.

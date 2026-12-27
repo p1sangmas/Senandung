@@ -69,7 +69,7 @@
     <td valign="top">
       <img src="Pictures/last-trip.png" width="100%" alt="The recap of a drive: 12 songs, 38 minutes of music, and the song played most"><br>
       <b>Last Trip</b><br>
-      What you played on the drive, for how long, and the song you played most. Share it as a picture.
+      What you played on the drive, for how long, and the song you played most. Share it as a picture, or look back at earlier trips.
     </td>
     <td valign="top">
       <img src="Pictures/pronunciation.png" width="100%" alt="A line of the Korean folk song Arirang, with its pronunciation in Latin letters below it"><br>
@@ -150,7 +150,7 @@ Connect the iPhone by cable (over Wi-Fi the option is grayed out) and run the ap
 - **Translation and pronunciation:** **Settings** in the app > **Under Each Line**. The card and the widget have room for one of them, or for the next line.
 - **Everybody Sings:** the app finds the chorus by itself, from lines that come back word for word. A song without one just alternates.
 - **Finish the Line:** the moment is an estimate, because the lyrics have no timing for single words. Fast songs have few lines that are long enough.
-- **Last Trip:** songs count after 30 seconds with CarPlay, and only while lyrics are on. The app keeps the last trip only, and nothing about where you were.
+- **Last Trip:** songs count after 30 seconds with CarPlay, and only while lyrics are on. **All Trips** has the earlier ones. Swipe to delete one, or tap **Select** to delete several. Nothing about where you were is kept.
 - **Widget options:** hold the widget and choose **Edit Widget**. In CarPlay and StandBy iOS takes the background away, and on the Lock Screen it shows the widget in one color.
 
 </details>
@@ -171,7 +171,7 @@ Apple gives other apps no access to its lyrics. So Senandung asks Apple Music wh
 | `App/LiveActivityManager.swift` | Updates the card for each line, with a limit, because iOS slows down cards that update too often. |
 | `Shared/LyricsSnapshot.swift` | Turns the whole song into a widget timeline ahead of time, so the widget changes line without the app. |
 | `Shared/Singers.swift`, `Shared/Blanks.swift` | Work out who sings each line, and which words are left out. |
-| `App/Trip.swift` | Counts the songs of a drive. A stop of less than 30 minutes belongs to the same trip. |
+| `App/Trip.swift` | Counts the songs of a drive, and keeps the trips. A stop of less than 30 minutes belongs to the same trip. |
 | `App/BackgroundKeepAlive.swift` | Keeps the app running when the iPhone is locked. |
 | `Tests/main.swift` | Checks the logic on a Mac, without an iPhone. The command is at the top of the file. |
 
@@ -187,7 +187,8 @@ Apple gives other apps no access to its lyrics. So Senandung asks Apple Music wh
 
 - To find lyrics, the app sends the title, artist, album and length of a song to LRCLIB, which also sees your internet address, as every website does. The app sends nothing else, and there is no account and no tracking.
 - Your location only keeps the app awake. It is never read or stored.
-- Saved lyrics, your own lyrics, settings and the last trip stay on your iPhone.
+- Saved lyrics, your own lyrics and settings stay on your iPhone.
+- Your trips stay on your iPhone too, until you delete them or the app: when each one began, which songs you played, and for how long. Not where you were.
 
 ## License
 

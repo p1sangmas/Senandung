@@ -46,7 +46,7 @@ struct ContentView: View {
                 case .timing: TimingView(engine: engine)
                 case .versions: VersionsView(engine: engine)
                 case .settings: SettingsView(engine: engine, saver: saver)
-                case .trip: if let trip = engine.trip { TripView(trip: trip, isGoingOn: engine.isTripGoingOn) }
+                case .trip: TripView(engine: engine)
                 }
             }
         }

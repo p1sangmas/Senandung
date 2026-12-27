@@ -62,8 +62,9 @@ final class LyricsEngine: ObservableObject {
     var isTranslationPostponed = false
     /// The person is tapping along to a song, which has no lyrics yet.
     @Published var isTiming = false
-    /// The last drive with CarPlay, up to a minute behind while it goes on.
-    @Published private(set) var trip: Trip?
+    /// The drives with CarPlay, the last one at the end. That one is up to a minute behind while it goes on.
+    @Published private(set) var trips: [Trip] = []
+    var trip: Trip? { trips.last }
 
     @Published var detectsPauseWhenLocked: Bool {
         didSet {
@@ -130,11 +131,12 @@ final class LyricsEngine: ObservableObject {
     private var widgetReload: Task<Void, Never>?
     private var idleSince: Date?
     private var tripLog: TripLog
+    private var tripHistory = TripHistory(file: .applicationSupportDirectory.appending(path: "Trips.json"))
     private var tripSavedAt = Date.distantPast
 
     private init() {
         tripLog = defaults.data(forKey: "trip").flatMap { try? JSONDecoder().decode(TripLog.self, from: $0) } ?? TripLog()
-        trip = tripLog.trip
+        trips = tripHistory.all(with: tripLog)
         detectsPauseWhenLocked = defaults.object(forKey: "detectsPause") as? Bool ?? true
         translateTo = defaults.string(forKey: "translateTo") ?? ""
         showsPronunciation = defaults.bool(forKey: "showsPronunciation")
@@ -410,11 +412,19 @@ final class LyricsEngine: ObservableObject {
 
     private func saveTrip() {
         tripSavedAt = .now
-        if trip != tripLog.trip { trip = tripLog.trip }
+        tripHistory.take(from: &tripLog)
+        let trips = tripHistory.all(with: tripLog)
+        if self.trips != trips { self.trips = trips }
         defaults.set(try? JSONEncoder().encode(tripLog), forKey: "trip")
     }
 
-    var isTripGoingOn: Bool { isRunning && output == .carPlay && !tripLog.isOver }
+    func isGoingOn(_ trip: Trip) -> Bool { trip.id == tripLog.trip?.id && isRunning && output == .carPlay && !tripLog.isOver }
+
+    /// Except the one that is going on.
+    func deleteTrips(_ ids: Set<Trip.ID>) {
+        tripHistory.delete(ids.subtracting(trips.filter(isGoingOn).map(\.id)), from: &tripLog)
+        saveTrip()
+    }
 
     // MARK: - What the person changes
 

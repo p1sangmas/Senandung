@@ -1,10 +1,10 @@
 //  Trip.swift
-//  What was played on a drive with CarPlay, for the recap.
+//  What was played on each drive with CarPlay, for the recap and the history.
 //  Foundation only, so this logic can be tested without a phone.
 
 import Foundation
 
-struct Trip: Codable, Equatable {
+struct Trip: Codable, Equatable, Identifiable {
     /// A song that counted. One that was played twice is in the list twice.
     struct Play: Codable, Equatable {
         var title: String
@@ -16,9 +16,11 @@ struct Trip: Codable, Equatable {
         func isSameSong(as other: Play) -> Bool { title == other.title && artist == other.artist }
     }
 
-    /// When the first song counted.
+    /// When the first song counted. No two trips share it, and it never changes.
     var date: Date
     var plays: [Play]
+
+    var id: Date { date }
 
     var seconds: TimeInterval { plays.reduce(0) { $0 + $1.seconds } }
 
@@ -30,7 +32,7 @@ struct Trip: Codable, Equatable {
     }
 }
 
-/// Keeps the last trip only. This is what gets stored, so that a trip goes on after iOS quit the app.
+/// Counts the last trip. This is what gets stored, so that a trip goes on after iOS quit the app.
 struct TripLog: Codable {
     /// After a longer time away from the car, or with lyrics off, the next song starts another trip.
     static let longestStop: TimeInterval = 30 * 60
@@ -42,6 +44,8 @@ struct TripLog: Codable {
     private(set) var trip: Trip?
     /// The recap stays until the next trip has a song that counts.
     private(set) var isOver = true
+    /// Trips on their way into the history. Optional, because v1.0 stored none.
+    fileprivate(set) var past: [Trip]?
     private var play: Trip.Play?
     private var position: TimeInterval = 0
     private var isPlaying = false
@@ -92,10 +96,61 @@ struct TripLog: Codable {
         if hadCounted {
             trip?.plays.removeLast()
         } else if isOver {
+            if let trip { past = (past ?? []) + [trip] }
             trip = Trip(date: now, plays: [])
             isOver = false
         }
         trip?.plays.append(play)
         return !hadCounted
+    }
+
+    fileprivate mutating func delete(_ ids: Set<Trip.ID>) {
+        past?.removeAll { ids.contains($0.id) }
+        // Forgets the song too, so that a drive that goes on starts another trip.
+        if let trip, ids.contains(trip.id) { self = TripLog(past: past) }
+    }
+}
+
+/// The trips before the last one, the oldest first. In a file, because a year of them can take a megabyte.
+struct TripHistory {
+    private let file: URL
+    /// nil when there is a file that can't be read. It stays as it is, and new trips stay in the log.
+    private var trips: [Trip]?
+
+    init(file: URL) {
+        self.file = file
+        do {
+            trips = try JSONDecoder().decode([Trip].self, from: Data(contentsOf: file))
+        } catch CocoaError.fileReadNoSuchFile {
+            trips = []
+        } catch {}
+    }
+
+    /// Together with those in the log. If iOS quit the app before it stored the log, a trip is in both.
+    func all(with log: TripLog) -> [Trip] { adding((log.past ?? []) + [log.trip].compactMap { $0 }) }
+
+    private func adding(_ newer: [Trip]) -> [Trip] {
+        (trips ?? []).filter { trip in !newer.contains { $0.id == trip.id } } + newer
+    }
+
+    /// Call before the log is stored. It lets go of a trip only when the file has it.
+    mutating func take(from log: inout TripLog) {
+        guard trips != nil, let past = log.past, write(adding(past)) else { return }
+        log.past = nil
+    }
+
+    mutating func delete(_ ids: Set<Trip.ID>, from log: inout TripLog) {
+        log.delete(ids)
+        guard let trips, trips.contains(where: { ids.contains($0.id) }) else { return }
+        _ = write(trips.filter { !ids.contains($0.id) })
+    }
+
+    private mutating func write(_ trips: [Trip]) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(trips).write(to: file, options: .atomic)
+        } catch { return false }
+        self.trips = trips
+        return true
     }
 }
