@@ -609,7 +609,7 @@ for (one, other) in zip(requests, requests.dropFirst()) {
     guard let end = one.end else { continue }
     precondition(other.start - end >= (one.title == "busy" && other.title == "next" ? .seconds(1) : .milliseconds(200)))
 }
-precondition(requests.allSatisfy { $0.agent == "Senandung v1.0 (https://github.com/p1sangmas/Senandung)" })
+precondition(requests.allSatisfy { $0.agent == "Senandung v1.1 (https://github.com/p1sangmas/Senandung)" })
 
 // A long break: the song says so at once, and so does one that was waiting. Nothing is sent, and saved lyrics still show.
 service = LyricsService(configuration: network)

@@ -41,7 +41,7 @@ body:
     attributes:
       label: Senandung version
       description: The release, or the day you downloaded it.
-      placeholder: v1.0
+      placeholder: v1.1
   - type: input
     id: car
     attributes:

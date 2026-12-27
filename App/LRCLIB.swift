@@ -182,7 +182,7 @@ actor LyricsService {
         parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url)
-        request.setValue("Senandung v1.0 (https://github.com/p1sangmas/Senandung)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Senandung v1.1 (https://github.com/p1sangmas/Senandung)", forHTTPHeaderField: "User-Agent")
 
         // One at a time, as LRCLIB asks: an actor alone lets others in while a request waits for its answer.
         let turn = UUID()
